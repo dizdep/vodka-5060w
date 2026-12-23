@@ -74,7 +74,8 @@ jobs:
       - name: Build VODKA-5060W-Setup.exe (Arrow Lake + Fat LTO + my-pc)
         env:
           TARGET_CPU: ${{ github.event.inputs.target_cpu || 'arrowlake' }}
-        run: .\scripts\build-my-pc.ps1 -TargetCpu $env:TARGET_CPU -Installer
+        # Skip executing the Arrow Lake binary on the CI runner (non-Arrow-Lake VM CPU -> 0xC000001D).
+        run: .\scripts\build-my-pc.ps1 -TargetCpu $env:TARGET_CPU -Installer -SkipShaderKeyCheck
 
       - name: Upload VODKA-5060W-Setup.exe artifact
         uses: actions/upload-artifact@v4

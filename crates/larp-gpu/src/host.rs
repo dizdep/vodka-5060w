@@ -21683,6 +21683,7 @@ static WINE: OnceLock<bool> = OnceLock::new();
 /// Device selection probes Wine before publishing the device. Recording
 /// paths can read that same platform fact without initiating a probe.
 #[inline]
+#[cfg_attr(feature = "my-pc", allow(dead_code))]
 pub(crate) fn cached_wine() -> Option<bool> {
     #[cfg(feature = "my-pc")]
     {
