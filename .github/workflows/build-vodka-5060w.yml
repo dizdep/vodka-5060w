@@ -67,11 +67,13 @@ jobs:
             vodka-5060w-cargo-
 
       - name: Verify Rust toolchain
-        run: rustc --version && cargo --version
+        run: |
+          rustc --version
+          cargo --version
 
       - name: Build VODKA-5060W-Setup.exe (Arrow Lake + Fat LTO + my-pc)
         env:
-          TARGET_CPU: ${{ inputs.target_cpu || 'arrowlake' }}
+          TARGET_CPU: ${{ github.event.inputs.target_cpu || 'arrowlake' }}
         run: .\scripts\build-my-pc.ps1 -TargetCpu $env:TARGET_CPU -Installer
 
       - name: Upload VODKA-5060W-Setup.exe artifact
@@ -85,7 +87,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release (optional)
-        if: ${{ startsWith(github.ref, 'refs/tags/5060w-') || inputs.create_release }}
+        if: ${{ startsWith(github.ref, 'refs/tags/5060w-') || github.event.inputs.create_release == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
