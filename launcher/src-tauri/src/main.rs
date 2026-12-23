@@ -229,6 +229,7 @@ fn begin_operation<'a>(
     Ok((operation, settings))
 }
 
+#[cfg_attr(feature = "vodka-5060w", allow(dead_code))]
 fn freeze_for_update<T>(state: &Launcher, update: impl FnOnce() -> Result<T>) -> Result<T> {
     let (_operation, mut frozen) =
         begin_operation(state, "Another installation or update is already in progress")
@@ -744,15 +745,26 @@ async fn install_update(
     larp_exe: PathBuf,
     version: Option<String>,
 ) -> Reply<updater::UpdateInfo> {
-    platform::authorize_update()?;
-    let state = state.inner().clone();
-    async_runtime::spawn_blocking(move || {
-        reply(freeze_for_update(&state, || {
-            updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref())
-        }))
-    })
-    .await
-    .map_err(|error| error.to_string())?
+    #[cfg(feature = "vodka-5060w")]
+    {
+        let _ = (app, state, larp_exe, version);
+        return Err(
+            "VODKA 5060W is a custom Arrow Lake + RTX 5060 build. Pull upstream with sync-upstream and rebuild VODKA-5060W-Setup.exe to update without losing optimizations."
+                .into(),
+        );
+    }
+    #[cfg(not(feature = "vodka-5060w"))]
+    {
+        platform::authorize_update()?;
+        let state = state.inner().clone();
+        async_runtime::spawn_blocking(move || {
+            reply(freeze_for_update(&state, || {
+                updater::install_and_restart(&app, &state.base, &larp_exe, version.as_deref())
+            }))
+        })
+        .await
+        .map_err(|error| error.to_string())?
+    }
 }
 
 /// Community links the launcher may open. Only these fixed URLs are accepted.

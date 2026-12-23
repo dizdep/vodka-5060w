@@ -122,6 +122,9 @@ const HEADROOM_REFRESH: Duration = Duration::from_millis(250);
 pub(crate) const KEEP_INSTALLED: u64 = 16 << 30;
 const KEEP_SPARE: u64 = 8 << 30;
 const KEEP_SHARE: u64 = 4;
+#[cfg(feature = "my-pc")]
+const WARM_CAP_KEEP: u64 = 4 << 30;
+#[cfg(not(feature = "my-pc"))]
 const WARM_CAP_KEEP: u64 = 2 << 30;
 /// Live blocks' kept tails take at most this share (1/4) of the cap, so they
 /// cannot push the reusable blocks out of the pool.

@@ -51,6 +51,9 @@ aftermath = ["larp-hle/aftermath"]
 # Periodically flush LLVM PGO counters during -Cprofile-generate training runs
 # (VODKA exits via TerminateProcess so atexit handlers do not run).
 pgo-flush = []
+# Hardware-specialized build for Windows 11 + Intel Core Ultra 7 265K (8P+12E, no HT)
+# + 32 GB RAM + NVIDIA GeForce RTX 5060 (8 GB Blackwell).
+my-pc = ["larp-gpu/my-pc", "larp-hle/my-pc"]
 
 [lints]
 workspace = true

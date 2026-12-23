@@ -59,8 +59,11 @@ impl Config {
     fn get() -> &'static Self {
         static CONFIG: OnceLock<Config> = OnceLock::new();
         CONFIG.get_or_init(|| {
-            let available = placement::effective_frame_threads();
+            let mut available = placement::effective_frame_threads();
             let physical = placement::physical_fast_cores();
+            if physical >= 8 && available == physical && placement::background_ecores_count() >= 4 {
+                available = physical * 2;
+            }
             let cap = std::env::var("LARP_AUDIO_LOGICAL_CAP").ok();
             let config = Self::parse(available, physical, cap.as_deref(), timing_enabled());
             if config.timing || cap.is_some() {

@@ -244,6 +244,7 @@ extern "system" fn create_queue(
 /// VictoryX-dev/Revive#107. Keep the console budget for low or unknown RAM.
 fn staging_floor(ram_gib: Option<u64>) -> u64 {
     match ram_gib {
+        Some(30..) => 160 << 20,
         Some(20..) => 96 << 20,
         Some(14..) => 64 << 20,
         _ => STAGING,
@@ -1093,7 +1094,8 @@ fn work(scheduler: &'static Scheduler, burst: bool, reader: usize, guard: bool) 
         primary
     };
     let shield = scheduling().shield;
-    let allow_above_normal = crate::modules::placement::effective_frame_threads() > 16;
+    let allow_above_normal = crate::modules::placement::effective_frame_threads() > 16
+        || crate::modules::placement::background_ecores_count() >= 8;
     let protect_aged = scheduling().land_protect && guard && reader == 0 && auto;
     let mut current = base;
     let _ = set_worker_priority(base, burst);

@@ -47,6 +47,9 @@ diagnostics = []
 replay = []
 # NVIDIA's Aftermath (`aftermath.rs`): off in every build unless asked for.
 aftermath = []
+# Hardware-specialized build for native Windows 11 + NVIDIA Blackwell (RTX 5060 8 GB)
+# + Core Ultra 7 265K + 32 GB RAM.
+my-pc = []
 
 [lints]
 workspace = true

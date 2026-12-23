@@ -209,7 +209,20 @@ impl RetentionChecks {
 
 fn extra_retention(variant: bool) -> bool {
     static MODE: OnceLock<Retention> = OnceLock::new();
-    let mode = *MODE.get_or_init(|| retention(&std::env::var("LARP_KEEP_GRAPHICS_PIPELINES").unwrap_or_default()));
+    let mode = *MODE.get_or_init(|| match std::env::var("LARP_KEEP_GRAPHICS_PIPELINES") {
+        Ok(raw) => retention(&raw),
+        Err(_) => {
+            #[cfg(feature = "my-pc")]
+            {
+                tracing::info!("pipelines: extra graphics retention defaulted to All (my-pc 32 GB RAM)");
+                Retention::All
+            }
+            #[cfg(not(feature = "my-pc"))]
+            {
+                Retention::Default
+            }
+        }
+    });
     if mode == Retention::Default || (variant && mode != Retention::All) {
         return false;
     }
@@ -3287,13 +3300,19 @@ fn in_world_worker_cap() -> usize {
     static CAP: OnceLock<usize> = OnceLock::new();
     *CAP.get_or_init(|| {
         let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let default = (logical / 6).clamp(1, 3);
+        let cpus = crate::host::WorkerCpus::current();
+        let ecores = cpus.unbound.saturating_sub(cpus.frame);
+        let default = if ecores >= 8 {
+            (ecores / 2).clamp(3, 6)
+        } else {
+            (logical / 6).clamp(1, 3)
+        };
         let cap = std::env::var("LARP_IN_WORLD_PIPELINE_WORKERS")
             .ok()
             .and_then(|s| s.trim().parse::<usize>().ok())
             .map(|n| n.max(1))
             .unwrap_or(default);
-        tracing::info!(in_world_cap = cap, logical, "host pipeline workers: in-world concurrency cap");
+        tracing::info!(in_world_cap = cap, logical, ecores, "host pipeline workers: in-world concurrency cap");
         cap
     })
 }

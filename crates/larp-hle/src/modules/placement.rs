@@ -324,7 +324,7 @@ fn background_ecores_mask() -> Option<usize> {
 }
 
 /// Number of background E-cores available for offload (0 when disabled or non-hybrid).
-pub(crate) fn background_ecores_count() -> usize {
+pub fn background_ecores_count() -> usize {
     background_ecores_mask().map_or(0, |m| m.count_ones() as usize)
 }
 
@@ -371,7 +371,7 @@ fn bound_to() -> Option<usize> {
     placement().bound
 }
 
-pub(crate) fn physical_fast_cores() -> usize {
+pub fn physical_fast_cores() -> usize {
     physical_or_estimate(placement().physical, effective_frame_threads())
 }
 
@@ -482,6 +482,7 @@ enum AudioCores {
     Fast,
     Primary,
     All,
+    Background,
 }
 
 impl AudioCores {
@@ -489,13 +490,24 @@ impl AudioCores {
         match value.map(str::trim) {
             Some("primary") => Self::Primary,
             Some("all") => Self::All,
+            Some("bg" | "ecores" | "background") => Self::Background,
             _ => Self::Fast,
         }
     }
 
     fn get() -> Self {
         static POLICY: OnceLock<AudioCores> = OnceLock::new();
-        *POLICY.get_or_init(|| Self::parse(std::env::var("LARP_AUDIO_CORES").ok().as_deref()))
+        *POLICY.get_or_init(|| {
+            let raw = std::env::var("LARP_AUDIO_CORES").ok();
+            #[cfg(feature = "my-pc")]
+            if raw.is_none() && background_ecores_mask().is_some() {
+                tracing::info!(
+                    "audio: offloading layer audio workers to background E-cores (my-pc default; LARP_AUDIO_CORES overrides)"
+                );
+                return Self::Background;
+            }
+            Self::parse(raw.as_deref())
+        })
     }
 
     fn mask(self, selected: Placement) -> Option<usize> {
@@ -503,6 +515,7 @@ impl AudioCores {
             Self::Fast => selected.bound,
             Self::Primary => selected.primary.or(selected.bound),
             Self::All => None,
+            Self::Background => background_ecores_mask().or(selected.bound),
         }
     }
 
@@ -931,7 +944,12 @@ fn title_priority_max() -> Option<i32> {
             }
         }
         let logical = effective_frame_threads();
-        if logical <= 12 {
+        let physical = physical_fast_cores();
+        let ecores = background_ecores_count();
+        // A no-HT hybrid CPU with 8+ physical P-cores and dedicated E-cores
+        // (e.g. Core Ultra 7 265K 8P+12E) has 8 uncontended P-cores plus an
+        // E-core pool for background/translator work and is not a 6C/12T host.
+        if logical <= 12 && !(physical >= 8 && ecores >= 4) {
             tracing::info!(
                 max_priority = 1,
                 logical,

@@ -569,6 +569,7 @@ pub(crate) enum ViewAge {
     Held,
 }
 
+#[cfg_attr(feature = "my-pc", allow(dead_code))]
 fn recording_switch(name: &str, value: Option<&str>) -> Option<bool> {
     match value?.trim().to_ascii_lowercase().as_str() {
         "0" | "off" | "false" | "no" => Some(false),
@@ -581,6 +582,7 @@ fn recording_switch(name: &str, value: Option<&str>) -> Option<bool> {
     }
 }
 
+#[cfg_attr(feature = "my-pc", allow(dead_code))]
 fn view_age_mode_of(value: Option<&str>, wine: bool) -> ViewAge {
     match recording_switch("LARP_VIEW_AGE", value) {
         Some(false) => ViewAge::Counted,
@@ -591,23 +593,40 @@ fn view_age_mode_of(value: Option<&str>, wine: bool) -> ViewAge {
 }
 
 // Recording must neither initiate a Wine probe nor cache a pre-device fallback.
+#[inline]
 pub(crate) fn view_age_mode() -> ViewAge {
-    static MODE: OnceLock<ViewAge> = OnceLock::new();
-    if let Some(mode) = MODE.get() {
-        return *mode;
+    #[cfg(feature = "my-pc")]
+    {
+        ViewAge::Unwatched
     }
-    let Some(wine) = crate::host::cached_wine() else { return ViewAge::Unwatched };
-    *MODE.get_or_init(|| view_age_mode_of(std::env::var("LARP_VIEW_AGE").ok().as_deref(), wine))
+    #[cfg(not(feature = "my-pc"))]
+    {
+        static MODE: OnceLock<ViewAge> = OnceLock::new();
+        if let Some(mode) = MODE.get() {
+            return *mode;
+        }
+        let Some(wine) = crate::host::cached_wine() else { return ViewAge::Unwatched };
+        *MODE.get_or_init(|| view_age_mode_of(std::env::var("LARP_VIEW_AGE").ok().as_deref(), wine))
+    }
 }
 
+#[cfg_attr(feature = "my-pc", allow(dead_code))]
 fn rtas_copy_barrier_for(wine: bool, value: Option<&str>) -> bool {
     recording_switch("LARP_RTAS_COPY_BARRIER", value).unwrap_or(wine)
 }
 
+#[inline]
 pub(crate) fn rtas_copy_barrier() -> bool {
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    let Some(wine) = crate::host::cached_wine() else { return false };
-    *ENABLED.get_or_init(|| rtas_copy_barrier_for(wine, std::env::var("LARP_RTAS_COPY_BARRIER").ok().as_deref()))
+    #[cfg(feature = "my-pc")]
+    {
+        false
+    }
+    #[cfg(not(feature = "my-pc"))]
+    {
+        static ENABLED: OnceLock<bool> = OnceLock::new();
+        let Some(wine) = crate::host::cached_wine() else { return false };
+        *ENABLED.get_or_init(|| rtas_copy_barrier_for(wine, std::env::var("LARP_RTAS_COPY_BARRIER").ok().as_deref()))
+    }
 }
 
 fn compiler_guard(amd: bool, wine: bool, value: Option<&str>) -> bool {

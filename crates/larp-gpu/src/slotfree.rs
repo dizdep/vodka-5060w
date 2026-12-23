@@ -210,7 +210,14 @@ impl Holds {
 static WAITING: std::sync::LazyLock<Holds> = std::sync::LazyLock::new(Holds::default);
 
 fn track_holds() -> bool {
-    cfg!(feature = "diagnostics") || crate::vendor::policy().radeon_descriptor_holds
+    #[cfg(all(feature = "my-pc", not(feature = "diagnostics")))]
+    {
+        false
+    }
+    #[cfg(not(all(feature = "my-pc", not(feature = "diagnostics"))))]
+    {
+        cfg!(feature = "diagnostics") || crate::vendor::policy().radeon_descriptor_holds
+    }
 }
 
 /// The title pool detour owns the eventual return of every freed slot.

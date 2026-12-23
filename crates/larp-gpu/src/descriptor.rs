@@ -466,7 +466,7 @@ pub fn view_slot_freed(handle: u64) {
     if let Some((heap, index)) = shader_slot(handle)
         && let Some(host) = heap.host_after_replay()
     {
-        let held = host.radeon_descriptor_holds && crate::slotfree::active();
+        let held = host.radeon_holds() && crate::slotfree::active();
         host.buffer_slot_freed(index, held);
     }
 }
@@ -487,7 +487,7 @@ pub fn view_slot_freed(handle: u64) {
 pub(crate) fn view_slot_returning(handle: u64) {
     if let Some((heap, index)) = shader_slot(handle)
         && let Some(host) = heap.host_after_replay()
-        && (host.radeon_descriptor_holds || host.keeps(index))
+        && (host.radeon_holds() || host.keeps(index))
     {
         let _ = host.mirror_by(index, handle, host::By::Drain);
     }

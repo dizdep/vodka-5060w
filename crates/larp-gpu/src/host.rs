@@ -16734,8 +16734,16 @@ impl Host {
         }
     }
 
+    #[inline]
     pub(crate) fn tiles_after_copies(&self) -> bool {
-        crate::vendor::policy().tiles_after_copies
+        #[cfg(feature = "my-pc")]
+        {
+            false
+        }
+        #[cfg(not(feature = "my-pc"))]
+        {
+            crate::vendor::policy().tiles_after_copies
+        }
     }
 
     /// Tile mappings of reserved resources (`crate::sparse`, `crate::poolheap`)
@@ -21669,24 +21677,41 @@ unsafe extern "system" {
     ) -> i32;
 }
 
+#[cfg(not(feature = "my-pc"))]
 static WINE: OnceLock<bool> = OnceLock::new();
 
 /// Device selection probes Wine before publishing the device. Recording
 /// paths can read that same platform fact without initiating a probe.
+#[inline]
 pub(crate) fn cached_wine() -> Option<bool> {
-    WINE.get().copied()
+    #[cfg(feature = "my-pc")]
+    {
+        Some(false)
+    }
+    #[cfg(not(feature = "my-pc"))]
+    {
+        WINE.get().copied()
+    }
 }
 
 /// Whether we run under Wine (ntdll exports `wine_get_version`).
+#[inline]
 pub(crate) fn on_wine() -> bool {
-    *WINE.get_or_init(|| {
-        use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
-        // SAFETY: plain lookups in ntdll, always loaded.
-        unsafe {
-            let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
-            !ntdll.is_null() && GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_some()
-        }
-    })
+    #[cfg(feature = "my-pc")]
+    {
+        false
+    }
+    #[cfg(not(feature = "my-pc"))]
+    {
+        *WINE.get_or_init(|| {
+            use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};
+            // SAFETY: plain lookups in ntdll, always loaded.
+            unsafe {
+                let ntdll = GetModuleHandleA(c"ntdll.dll".as_ptr().cast());
+                !ntdll.is_null() && GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_some()
+            }
+        })
+    }
 }
 
 /// Copies host memory into title memory after a submission (what shaders

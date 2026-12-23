@@ -36,8 +36,8 @@ fn min_weight() -> u64 {
             .ok()
             .and_then(|v| v.trim().parse().ok())
             .unwrap_or_else(|| {
-                let logical = crate::host::effective_frame_threads();
-                if logical <= 16 { 512 } else { 256 }
+                let cpus = crate::host::WorkerCpus::current();
+                if cpus.frame <= 16 && cpus.unbound < 20 { 512 } else { 256 }
             })
     })
 }
@@ -104,7 +104,8 @@ fn name(m: u8) -> &'static str {
 fn parts() -> usize {
     static PARTS: OnceLock<usize> = OnceLock::new();
     *PARTS.get_or_init(|| {
-        let default = if crate::host::effective_frame_threads() <= 12 {
+        let cpus = crate::host::WorkerCpus::current();
+        let default = if cpus.frame <= 12 && cpus.unbound < 20 {
             2usize
         } else {
             3usize

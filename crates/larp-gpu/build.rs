@@ -23,6 +23,18 @@ fn main() {
     // (LarpCity PR #5691.)
     if build.get_compiler().is_like_msvc() {
         build.flag("/EHsc");
+        if std::env::var_os("CARGO_FEATURE_MY_PC").is_some()
+            && std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("x86_64")
+        {
+            // Target Arrow Lake (AVX2/FMA/BMI2) with aggressive inlining for hot
+            // D3D12MA TLSF texture placement and InfoKey hashing.
+            build
+                .flag("/O2")
+                .flag("/Oi")
+                .flag("/Ot")
+                .flag("/arch:AVX2")
+                .define("NDEBUG", None);
+        }
     }
     build.compile("larp_d3d12ma");
     // Keep MSVC's SEH in plain C, separate from the C++ shim's /EHsc.

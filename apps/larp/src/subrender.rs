@@ -6780,7 +6780,15 @@ fn resolve_workers(asked: Option<&str>, most: usize, logical_frame_threads: usiz
 /// `LARP_SUBRENDER_WORKERS` asks for, else [`default_workers`] for the
 /// effective title/frame processor pool.
 fn asked(most: usize) -> Option<usize> {
-    let logical = larp_hle::modules::placement::effective_frame_threads();
+    let mut logical = larp_hle::modules::placement::effective_frame_threads();
+    let physical = larp_hle::modules::placement::physical_fast_cores();
+    let ecores = larp_hle::modules::placement::background_ecores_count();
+    // On no-HT hybrid CPUs with 8+ physical P-cores and dedicated E-cores
+    // (e.g. Core Ultra 7 265K 8P+12E), each P-core is uncontended by SMT,
+    // so scale subrender workers like an 8C/16T pool (8 instead of 6).
+    if physical >= 8 && logical == physical && ecores >= 4 {
+        logical = physical * 2;
+    }
     resolve_workers(std::env::var("LARP_SUBRENDER_WORKERS").ok().as_deref(), most, logical)
 }
 

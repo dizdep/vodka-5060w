@@ -5,6 +5,10 @@ edition = "2024"
 
 [workspace]
 
+[features]
+# Custom branding & update protection for the Arrow Lake + RTX 5060 build.
+vodka-5060w = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

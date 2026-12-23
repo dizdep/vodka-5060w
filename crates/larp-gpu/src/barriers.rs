@@ -2417,6 +2417,7 @@ pub(crate) fn sync_on(list: &ID3D12GraphicsCommandList7) {
 
 /// Counts a dispatch in `run`: whether `limit` of them (0: no limit) went
 /// before it since the last barrier, so that one is due.
+#[cfg_attr(feature = "my-pc", allow(dead_code))]
 fn run_is_full(run: &std::sync::atomic::AtomicU32, limit: u32) -> bool {
     use std::sync::atomic::Ordering::Relaxed;
     if limit == 0 {
@@ -2433,12 +2434,20 @@ fn run_is_full(run: &std::sync::atomic::AtomicU32, limit: u32) -> bool {
 /// barrier after each configured run. Count a split dispatch once and
 /// carry the count across title segments in the same native list.
 /// It only orders more than the title asked for.
+#[inline]
 pub(crate) fn before_dispatch(list: &HostList) {
-    if run_is_full(&list.compute_run, crate::vendor::policy().compute_run_limit) {
-        list.flush_pending_barriers();
-        sync_on(&list.list7);
-        #[cfg(feature = "diagnostics")]
-        recorded(list, stats::SITE_SYNC);
+    #[cfg(feature = "my-pc")]
+    {
+        let _ = list;
+    }
+    #[cfg(not(feature = "my-pc"))]
+    {
+        if run_is_full(&list.compute_run, crate::vendor::policy().compute_run_limit) {
+            list.flush_pending_barriers();
+            sync_on(&list.list7);
+            #[cfg(feature = "diagnostics")]
+            recorded(list, stats::SITE_SYNC);
+        }
     }
 }
 

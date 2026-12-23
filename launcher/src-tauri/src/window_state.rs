@@ -978,10 +978,12 @@ pub fn open(app: &AppHandle) -> anyhow::Result<()> {
 
     let directory = webview_directory(base)?;
     let build = |visible| {
-        tauri::WebviewWindowBuilder::from_config(app, config)?
+        let builder = tauri::WebviewWindowBuilder::from_config(app, config)?
             .data_directory(directory.clone())
-            .visible(visible)
-            .build()
+            .visible(visible);
+        #[cfg(feature = "vodka-5060w")]
+        let builder = builder.title("VODKA 5060W");
+        builder.build()
     };
     #[cfg(windows)]
     let webview = build_windows_webview(build, || app.get_webview_window("main").is_some());

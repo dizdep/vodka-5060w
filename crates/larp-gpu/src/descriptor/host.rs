@@ -88,7 +88,9 @@ pub(crate) struct HostHeap {
     dynamic_base: u32,
     sampler: bool,
     /// Fixed at adapter selection, just like the shader translation policy.
+    #[cfg_attr(feature = "my-pc", allow(dead_code))]
     pub(super) radeon_descriptor_holds: bool,
+    #[cfg_attr(feature = "my-pc", allow(dead_code))]
     cbv_stride_word: bool,
     /// View heaps: the title memory the raw view at the first dynamic slot
     /// shows, its first address and its end (0, 0: pending, MAX, 0: refused), and under
@@ -2056,6 +2058,30 @@ impl HostHeap {
         (cleared, deferred)
     }
 
+    #[inline(always)]
+    pub(super) fn radeon_holds(&self) -> bool {
+        #[cfg(feature = "my-pc")]
+        {
+            false
+        }
+        #[cfg(not(feature = "my-pc"))]
+        {
+            self.radeon_descriptor_holds
+        }
+    }
+
+    #[inline(always)]
+    fn cbv_stride(&self) -> bool {
+        #[cfg(feature = "my-pc")]
+        {
+            false
+        }
+        #[cfg(not(feature = "my-pc"))]
+        {
+            self.cbv_stride_word
+        }
+    }
+
     /// Invalidate the draw fast path before replacing the descriptor.
     /// make_null clears the shift and retires the old resource via keep.
     /// note_buffer also invalidates the stride and the cached buffer picks.
@@ -2064,7 +2090,7 @@ impl HostHeap {
         let old_key = made.get();
         made.set(0);
         self.made_ready[index as usize].store(0, std::sync::atomic::Ordering::Release);
-        if self.radeon_descriptor_holds {
+        if self.radeon_holds() {
             let was_buffer = !self.sampler && self.mirrored_buffer(index);
             let old = (old_key != 0 && old_key != REMADE_AWAY)
                 .then(|| view_at(old_key as u32, (old_key >> 32) as u32))
@@ -2219,7 +2245,7 @@ impl HostHeap {
         let layout = publication.and_then(|(_, _, layout)| layout);
         let stride = layout.map(|v| v.stride);
         let kind = layout.map_or(0, |v| v.kind);
-        let stride_val = stride_word(stride, kind, matches!(view, Some(View::Constant(..))), self.cbv_stride_word);
+        let stride_val = stride_word(stride, kind, matches!(view, Some(View::Constant(..))), self.cbv_stride());
         if let Some((_, _, data)) = &self.strides
             && index < larp_shader::emit::SLOT_STRIDES_COUNT
         {
@@ -3022,7 +3048,7 @@ impl HostHeap {
         if (again || made.get() != current) && crate::texevents::freed_held(handle, view.as_ref(), for_draw) {
             return (Mirrored::Resolved(view), entry, false);
         }
-        if self.radeon_descriptor_holds && view.is_none() && crate::slotfree::waits(handle) {
+        if self.radeon_holds() && view.is_none() && crate::slotfree::waits(handle) {
             return (Mirrored::Held, None, false);
         }
         let Some(view) = view else {
@@ -3105,7 +3131,7 @@ impl HostHeap {
                 self.clear_stale(&mut made, index);
                 crate::texevents::not_shown(handle);
             } else {
-                if for_draw || (by == By::Drain && self.radeon_descriptor_holds) {
+                if for_draw || (by == By::Drain && self.radeon_holds()) {
                     // A deferred view can have a stride or CBV marker even
                     // when it never got a made key or a retained resource.
                     self.note_buffer(index, None);
@@ -3184,7 +3210,7 @@ impl HostHeap {
             // Clear an old stride before a texture replaces the buffer.
             // Publish a live stride only after installing the new view.
             let layout = buffer_layout(&view);
-            let publish_late = self.radeon_descriptor_holds
+            let publish_late = self.radeon_holds()
                 && (matches!(view, View::Constant(..)) || layout.is_some());
             if !publish_late {
                 self.note_buffer(index, Some((&view, by, layout)));
