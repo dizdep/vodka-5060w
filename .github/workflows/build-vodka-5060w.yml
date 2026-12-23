@@ -1,0 +1,100 @@
+name: Build VODKA 5060W Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_cpu:
+        description: 'Rust target-cpu (arrowlake for Intel Core Ultra 7 265K)'
+        required: false
+        default: 'arrowlake'
+      create_release:
+        description: 'Also publish VODKA-5060W-Setup.exe as a GitHub Release'
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - '5060w-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-vodka-5060w-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-installer:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install pnpm 11
+        run: npm install --global pnpm@11.21.0
+
+      - name: Install NSIS
+        run: |
+          if (-not (Get-Command makensis.exe -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+          }
+          $nsisDir = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (Test-Path $nsisDir) {
+            Add-Content -Path $env:GITHUB_PATH -Value $nsisDir
+          }
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+          key: vodka-5060w-cargo-${{ hashFiles('Cargo.lock', 'launcher/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            vodka-5060w-cargo-
+
+      - name: Build VODKA-5060W-Setup.exe (Arrow Lake + Fat LTO + my-pc)
+        env:
+          TARGET_CPU: ${{ inputs.target_cpu || 'arrowlake' }}
+        run: .\scripts\build-my-pc.ps1 -TargetCpu $env:TARGET_CPU -Installer
+
+      - name: Upload VODKA-5060W-Setup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VODKA-5060W-Setup
+          path: |
+            dist/VODKA-5060W-Setup.exe
+            dist/vodka-5060w-win64.zip
+            dist/SHA256SUMS-5060W.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release (optional)
+        if: ${{ startsWith(github.ref, 'refs/tags/5060w-') || inputs.create_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = ([regex]::Match((Get-Content -Raw launcher/src-tauri/Cargo.toml), '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
+          $tag = if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $env:GITHUB_REF -replace '^refs/tags/', ''
+          } else {
+            "5060w-v$version-$($env:GITHUB_RUN_NUMBER)"
+          }
+          gh release create $tag `
+            dist/VODKA-5060W-Setup.exe `
+            dist/vodka-5060w-win64.zip `
+            dist/SHA256SUMS-5060W.txt `
+            --title "VODKA 5060W v$version" `
+            --notes "Custom build for Windows 11 + Intel Core Ultra 7 265K (Arrow Lake) + 32 GB RAM + RTX 5060 8 GB."
