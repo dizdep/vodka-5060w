@@ -66,6 +66,9 @@ jobs:
           restore-keys: |
             vodka-5060w-cargo-
 
+      - name: Verify Rust toolchain
+        run: rustc --version && cargo --version
+
       - name: Build VODKA-5060W-Setup.exe (Arrow Lake + Fat LTO + my-pc)
         env:
           TARGET_CPU: ${{ inputs.target_cpu || 'arrowlake' }}
